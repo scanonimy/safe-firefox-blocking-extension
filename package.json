@@ -1,0 +1,17 @@
+{
+  "name": "filtery",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "esbuild background.js content.js --bundle --target=es2022 --inject:./buffer-shim.js --define:global=window --outdir=dist"
+  },
+  "dependencies": {
+    "@tensorflow/tfjs": "^4.22.0",
+    "buffer": "^6.0.3",
+    "js-md5": "^0.9.2",
+    "lodash": "^4.17.21",
+    "nsfwjs": "^4.4.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.20.0"
+  }
+}
