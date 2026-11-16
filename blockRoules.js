@@ -1,5 +1,11 @@
 import { Log, GetBiggestPrediction, GetUrlParameters, waitForImage } from "./Utils.js"
 
+const WHITELIST = [
+  "gye.org.il",
+  "idf.il",
+  "home.idf.il"
+]
+
 const FILTER_CONFIG = {
   socialNetworks: true,
   video: true,
@@ -12,6 +18,7 @@ const FILTER_CONFIG = {
   block_domains : true,
   // block_keywords : false,
   block_keywords : true,
+  whitelist : true,
 }
 
 const BLOCKED_DOMAINS = {
@@ -1164,11 +1171,21 @@ function getActiveBlockKeywords() {
     );
 }
 
+export function IsInWhiteList(hostname) {
+  return FILTER_CONFIG.whitelist && WHITELIST.some((text) => hostname === text ||
+      hostname.endsWith("." + text))
+}
+
 export const ActiveBlockedDomains = getActiveBlockDomains()
 export const ActiveBlockedKeywords = getActiveBlockKeywords()
 
 export function IsHostnameBlocked(hostname) {
   const normalizedHostname = hostname.toLowerCase();
+
+  if (IsInWhiteList(normalizedHostname)) {
+    console.log(hostname, " is in whitelist, not blocking")
+    return { blocked: false };
+  }
 
   const match = ActiveBlockedDomains.find(({ domain }) => {
     const normalizedDomain = domain.toLowerCase();
@@ -1253,6 +1270,13 @@ export function DoesHaveBlockedKeyword(text, MinLengthEnabled = true, SmartSearc
 
 export function ShouldBlockDomain(url, UrlParamsMinBlockedKeywordLenthEnabled = true) {
   const parsedUrl = url instanceof URL ? url : new URL(url);
+
+  const normalizedHostname = parsedUrl.hostname.toLowerCase();
+
+  if (IsInWhiteList(normalizedHostname)) {
+    console.log(normalizedHostname, " is in whitelist, not blocking")
+    return false;
+  }
 
   if (FILTER_CONFIG.block_domains) {
     const detailes = IsHostnameBlocked(parsedUrl.hostname);

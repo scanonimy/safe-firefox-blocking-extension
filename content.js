@@ -1,4 +1,4 @@
-import { ShouldBlockImage } from "./blockRoules.js";
+import { ShouldBlockImage, IsInWhiteList } from "./blockRoules.js";
 import { Log, GetImageHash } from "./Utils.js";
 
 const observer = new MutationObserver((mutations) => {
@@ -78,13 +78,22 @@ function processImage(img) {
         return;
     }
 
+    const url = img.src;
+    // const url = img.currentSrc || img.src;
+  //
+    const normalizedHostname = window.location.hostname.toLowerCase();
+    const normalizedImgHostname = new URL(url).hostname.toLowerCase();
+
+    if (IsInWhiteList(normalizedHostname) || IsInWhiteList(normalizedImgHostname)) {
+      showImage(img);
+      return;
+    }
+
     hideImage(img);
 
     // This image has not been approved yet
 
     const imgHash = GetImageHash(img);
-    const url = img.src;
-    // const url = img.currentSrc || img.src;
 
     if (imagedBeingProcessed.has(imgHash)) {
       // console.log("Image ", url, " is already currently processed");
