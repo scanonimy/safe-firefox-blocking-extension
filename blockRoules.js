@@ -1,4 +1,7 @@
 import { Log, GetBiggestPrediction, GetUrlParameters, waitForImage } from "./Utils.js"
+import { distance } from "fastest-levenshtein";
+import pluralize from "pluralize";
+import { eld } from 'eld/large' // use .mjs extension for version <18
 
 const WHITELIST = [
   "gye.org.il",
@@ -196,34 +199,499 @@ const BLOCKED_KEYWORDS = {
   adult: {
 
     english: [
-      "porn",
-      "pornography",
-      "xxx",
-      "nsfw",
-      "nude",
-      "nudes",
-      "nudity",
-      "naked",
-      "sex",
-      "sexual",
-      "explicit",
-      "erotic",
-      "erotica",
-      "hentai",
-      "fetish",
-      "bdsm",
-      "sexcam",
-      "camgirl",
-      "camming",
-      "sexchat",
-      "sex-video",
-      "sexvideo",
-      "adult-video",
-      "adultvideo",
-      "adult-content",
-      "adultcontent",
-      "escort"
-    ],
+		'boudoir',
+		'sexworkers',
+		'tits',
+		'salacious',
+		'webcams',
+		'crotch',
+		'bj',
+		'alluring',
+		'smashed',
+		'climax',
+		'bathing-suit',
+		'panties',
+		'deepfake',
+		'erection',
+		'incest',
+		'sugar baby',
+		'0nlyfans',
+		'fuk',
+		'pr0n',
+		'one-piece',
+		'nympho',
+		'nudity',
+		'micro',
+		'stimulation',
+		'bodysuits',
+		'leakednudes',
+		'chaturbate',
+		'vulvar',
+		'ejaculation',
+		'handjob',
+		'creampie',
+		'piss',
+		'croptop',
+		'fingering',
+		'cam',
+		'desire',
+		'penis-shaped',
+		'aroused',
+		'bust',
+		'corset',
+		'clips',
+		'sex workers',
+		'intercourse',
+		'pornclips',
+		'teddy',
+		'blowjobs',
+		'squirt',
+		'exhibitionism',
+		'vagina',
+		'clingy',
+		'wh0re',
+		'screw-cutting',
+		'sexual',
+		'voyeur',
+		'adultcomics',
+		'flirtatious',
+		'fetishist',
+		'sexworker',
+		'companion',
+		'titty',
+		'rule34',
+		'dildo',
+		'upskirt',
+		'cleavage',
+		'gangbang',
+		'cuckold',
+		'cheeks',
+		'submission',
+		'boob',
+		'fishnet',
+		'lingerie',
+		'foreplay',
+		'cam4',
+		'dominatrix',
+		'ejaculate',
+		'roleplay',
+		'camgirls',
+		'filthy',
+		'nudes',
+		'seduce',
+		'microkini',
+		't1ts',
+		'masochism',
+		'dickhead',
+		'penis',
+		'boobie',
+		'exposed',
+		'oral',
+		'adultanime',
+		'cameltoes',
+		'cutouts',
+		'areola',
+		'slvt',
+		'nipples',
+		'halter',
+		'masturbation',
+		'happy ending',
+		'pornvideo',
+		'stripper',
+		'cameltoe',
+		'bikinis',
+		'sugardaddy',
+		'wank',
+		'balls',
+		'miniskirt',
+		'r34',
+		'p0rn',
+		'18',
+		'thighs',
+		'masturbate',
+		'monokinis',
+		'swimwear',
+		'gstring',
+		'submissive',
+		'naughtiest',
+		'eroticfiction',
+		'mature',
+		'camboys',
+		'grinding',
+		'cock',
+		'prostitution',
+		'fuckin',
+		'vulva',
+		'undressing',
+		'xxx-rated',
+		'fuking',
+		'n00d',
+		'fcked',
+		'pinups',
+		'voyeuristic',
+		'n4ked',
+		'bras',
+		's3x',
+		'bang',
+		'swinger',
+		'nudephoto',
+		'intimate',
+		'bustier',
+		'adult content',
+		'scrotum',
+		'jerkoff',
+		'genitals',
+		'pawg',
+		'babydolls',
+		'steamy',
+		'flirty',
+		'crop tops',
+		'stripchat',
+		'pleasure',
+		'special favors',
+		'bbw',
+		'whore',
+		'adult fun',
+		'sexvideo',
+		'boyshorts',
+		'phone-sex',
+		'fansly',
+		'lapdance',
+		'baby dolls',
+		'moans',
+		'cunt',
+		'bralette',
+		'escorts',
+		'pubic',
+		'sex work',
+		'boobies',
+		'crotchless',
+		'pinup',
+		'censored',
+		'clitoris',
+		'sexually',
+		'bra',
+		'orgasmic',
+		'pussy',
+		'pornographic',
+		'romance',
+		'moaning',
+		'butts',
+		'bodysuit',
+		'sadism',
+		'intimate photos',
+		's3xting',
+		'penetration',
+		'risqué',
+		'pornclip',
+		'gallery',
+		'bodystocking',
+		'companions',
+		'smut',
+		'penetrate',
+		'clit',
+		'sext',
+		'sexier',
+		'findom',
+		'shaft',
+		'bongacams',
+		'hump',
+		'naked',
+		'adult entertainment',
+		'grind',
+		'after dark',
+		'teaser',
+		'bralettes',
+		'thicc',
+		'erotic',
+		'bodystockings',
+		'spicy',
+		'fuckers',
+		'revealing',
+		'jerking',
+		'voyeurism',
+		'thongs',
+		'topless',
+		'butt',
+		'pornvideos',
+		'milf',
+		'minis',
+		'areolas',
+		'pubes',
+		'teasers',
+		'fondle',
+		'sheer',
+		'onlyfans',
+		'adultchat',
+		'ecchi',
+		'daisy-dukes',
+		'uncensored',
+		'cum',
+		'groin',
+		'g-strings',
+		'screwed',
+		'moan',
+		'dtf',
+		'fetish',
+		'smutfiction',
+		'b00bs',
+		'intimates',
+		'obscene',
+		'hardcore',
+		'doujin',
+		'web-cam',
+		'tease',
+		'risqué',
+		'steam',
+		'porno',
+		'cam show',
+		'screw',
+		'obscenity',
+		'fucker',
+		'fck',
+		'private collection',
+		'groping',
+		'kink',
+		'orgasm',
+		'bikini',
+		'burlesque',
+		'live',
+		'mature content',
+		'boner',
+		'phuck',
+		'doujinshi',
+		'bondage',
+		'plunging',
+		'dick',
+		'shit',
+		'latex',
+		'provocative',
+		'dirtytalk',
+		'fantasies',
+		'behind closed doors',
+		'nymphomania',
+		'buttocks',
+		'arousing',
+		'screwing',
+		'swim',
+		'18+',
+		'sexchat',
+		'kinky',
+		'minidress',
+		'adults',
+		'teasing',
+		'b1kini',
+		'lewd',
+		'pornography',
+		'hot',
+		'swingers',
+		'downblouse',
+		'babydoll',
+		'daring',
+		'flashing',
+		'bare',
+		'stockings',
+		'swim-suit',
+		'ahegao',
+		'arse',
+		'bedroom gallery',
+		'squirting',
+		'h0rny',
+		'cutout',
+		'monokini',
+		'private dates',
+		'dominant',
+		'cheeky',
+		'sexting',
+		'bustiers',
+		'bitch',
+		'horny',
+		'crop-tops',
+		'uncut',
+		'arousal',
+		'stripping',
+		'oppai',
+		'hotpants',
+		'companionship',
+		'cumming',
+		'micro-skirt',
+		'wild side',
+		'nude',
+		'chemise',
+		'sexy',
+		'sexualized',
+		'nipple',
+		'glamour',
+		'pussies',
+		'teddies',
+		'fetishes',
+		'strip',
+		'hookup',
+		'sexcam',
+		'l1nger1e',
+		'body-hugging',
+		'short-shorts',
+		'bootylicious',
+		'bulge',
+		'mesh',
+		'barely',
+		'barely-there',
+		'shitshow',
+		'fucking',
+		'bottomless',
+		'skimpy',
+		'joi',
+		'undressed',
+		'n00ds',
+		'porn',
+		'high slit',
+		'labia',
+		'after-hours',
+		'fondling',
+		'backless',
+		'busty',
+		'fuck',
+		'minors',
+		'sex',
+		'raunchy',
+		'naughty',
+		'cums',
+		'brothel',
+		'tiny',
+		'swimsuit',
+		'fantasy',
+		'thong',
+		'strippers',
+		'suggestive',
+		'thrusting',
+		'garter',
+		'fishnets',
+		'ass',
+		'nsfw',
+		'sexvideos',
+		'fingered',
+		'boobs',
+		's3xy',
+		'grope',
+		'hentai',
+		'hotter',
+		'vids',
+		'low-cut',
+		'sultry',
+		'testicles',
+		'dirty pics',
+		'affair',
+		'titties',
+		'camgirl',
+		'deepthroat',
+		'sensual',
+		'livejasmin',
+		'sugarbaby',
+		'members-only',
+		'orgasms',
+		'breast',
+		'b1tch',
+		'turned-on',
+		'motherfucker',
+		'vaginal',
+		'screws',
+		'models',
+		'fucked',
+		'threesome',
+		'bodycon',
+		'pin-up',
+		'slut',
+		'dicks',
+		'blowjob',
+		'undress',
+		'prostitute',
+		'eroticstories',
+		'seducing',
+		'underwear',
+		'penile',
+		'vibrators',
+		'barely dressed',
+		'asses',
+		'banging',
+		'camboy',
+		'libido',
+		'see-through',
+		'adultmanga',
+		'erotica',
+		'cummed',
+		'chemises',
+		'lust',
+		'xxx',
+		'webcam',
+		'dilf',
+		'x-rated',
+		'explicit',
+		'orgy',
+		'thrust',
+		'sexiest',
+		'hot pants',
+		'pornstars',
+		'softcore',
+		'wanking',
+		'crop',
+		'voluptuous',
+		'nudepictures',
+		'cybersex',
+		'dominance',
+		'masturbating',
+		'myfreecams',
+		'sexuality',
+		'lapdancer',
+		'private',
+		'open-back',
+		'sexstories',
+		'shower',
+		'motherfucking',
+		'escort',
+		'garters',
+		'short hems',
+		'cumshot',
+		'swimsuits',
+		'two-piece',
+		'indecent',
+		'striptease',
+		'sugar daddy',
+		'g-string',
+		'deep necklines',
+		'nymphomaniac',
+		'hidden-camera',
+		'seductive',
+		'tube-top',
+		'gilf',
+		'sexcams',
+		'breasts',
+		'panty',
+		'stripclub',
+		'transparent',
+		'bestiality',
+		'p0rno',
+		'tight',
+		'fucks',
+		'crop-top',
+		'revengeporn',
+		'sexts',
+		'pissed',
+		'knickers',
+		'two piece',
+		'lustful',
+		'risque',
+		'cams',
+		'manyvids',
+		'buxom',
+		'humping',
+		'adult',
+		'bitchy',
+		'b00ty',
+		'booty',
+		'webcamsex',
+		'manga',
+		'bdsm'
+	],
 
     hebrew: [
       "פורנו",
@@ -1207,65 +1675,249 @@ export function IsHostnameBlocked(hostname) {
   };
 }
 
-export function DoesHaveBlockedKeyword(text, MinLengthEnabled = true, SmartSearch = false) {
-  const normalizedText = normalizeText(text);
+// Configuration
+const MAX_PHRASE_ERROR_RATIO = 0.10;
 
-  let match;
+// Unicode-aware word extraction.
+// Includes letters, combining marks and numbers.
+const WORD_REGEX = /[\p{L}\p{M}\p{N}]+/gu;
 
-  let MinBlockedKeywordLength = 3;
-  if (!MinLengthEnabled) {
-    MinBlockedKeywordLength = 0;
+function getWordVariants(word, language) {
+  const variants = new Set([word]);
+
+  // English plural support
+  if (language?.toLowerCase() === "english") {
+    variants.add(pluralize(word));
+    variants.add(pluralize.singular(word));
   }
 
-  if (SmartSearch) {
-    // Split text into individual words
-    const words = normalizedText.match(/[\p{L}\p{N}]+/gu) || [];
+  return [...variants];
+}
+function extractWords(text) {
+  return text.match(WORD_REGEX) || [];
+}
 
-    match = ActiveBlockedKeywords.find(({ keyword }) => {
-      const normalizedKeyword = normalizeText(keyword).trim();
+// Build the keyword index once.
+function buildKeywordIndex(keywords) {
+  const singleWords = new Map();
+  const exactPhrases = new Map();
+  const phrasesByWordCount = new Map();
 
-      // Ignore very short keywords in smart mode
-      if (normalizedKeyword.length < MinBlockedKeywordLength) return false;
+  for (const item of keywords) {
+    if (typeof item.keyword !== "string") continue;
 
-      // Match complete words or phrases
-      const keywordWords = normalizedKeyword.match(/[\p{L}\p{N}]+/gu) || [];
+    const normalized = normalizeText(item.keyword).trim();
+    if (!normalized) continue;
 
-      if (keywordWords.length === 0) return false;
+    const keywordWords = extractWords(normalized);
+    if (keywordWords.length === 0) continue;
 
-      if (keywordWords.length === 1) {
-        return words.includes(normalizedKeyword);
+    const prepared = {
+      ...item,
+      normalizedKeyword: normalized,
+      keywordWords
+    };
+
+    if (keywordWords.length === 1) {
+      const word = keywordWords[0];
+
+      for (const variant of getWordVariants(word, item.language)) {
+        if (!singleWords.has(variant)) {
+          singleWords.set(variant, []);
+        }
+
+        singleWords.get(variant).push(prepared);
+      }
+    } else {
+      const phraseKey = keywordWords.join(" ");
+
+      if (!exactPhrases.has(phraseKey)) {
+        exactPhrases.set(phraseKey, []);
       }
 
-      // Match consecutive word sequences
-      const keywordLength = keywordWords.length;
+      exactPhrases.get(phraseKey).push(prepared);
 
-      return words.some((_, index) =>
-        words.slice(index, index + keywordLength).join(" ") ===
-        keywordWords.join(" ")
-      );
-    });
+      const count = keywordWords.length;
 
-  } else {
-    match = ActiveBlockedKeywords.find(({ keyword }) => {
-      const normalizedKeyword = normalizeText(keyword).trim();
-      if (normalizedKeyword.length < MinBlockedKeywordLength) {
-        return false;
+      if (!phrasesByWordCount.has(count)) {
+        phrasesByWordCount.set(count, []);
       }
-      return normalizedText.includes(normalizedKeyword)
+
+      phrasesByWordCount.get(count).push(prepared);
     }
-    );
   }
 
-  if (!match) {
+  return { singleWords, exactPhrases, phrasesByWordCount };
+}
+
+const KEYWORD_INDEX = buildKeywordIndex(ActiveBlockedKeywords);
+
+
+/**
+ * Checks whether a text window approximately matches a phrase.
+ *
+ * Uses Levenshtein distance to detect:
+ * - Character insertions
+ * - Character deletions
+ * - Character substitutions
+ *
+ * The number of allowed errors depends on phrase length.
+ */
+function fuzzyPhraseMatch(candidateWords, keywordWords) {
+
+  if (candidateWords.length !== keywordWords.length) {
+    return false;
+  }
+
+  let totalErrors = 0;
+  let totalCharacters = 0;
+
+  for (let i = 0; i < keywordWords.length; i++) {
+
+    const candidate = candidateWords[i];
+    const keyword = keywordWords[i];
+
+    totalCharacters += keyword.length;
+
+    // Short words are too risky to fuzzy-match.
+    const maxWordErrors =
+      keyword.length >= 8 ? 2 :
+      keyword.length >= 5 ? 1 :
+      0;
+
+    // Length difference is a lower bound on edit distance.
+    if (Math.abs(candidate.length - keyword.length) > maxWordErrors) {
+      return false;
+    }
+
+    const errors = distance(candidate, keyword);
+
+    if (errors > maxWordErrors) {
+      return false;
+    }
+
+    totalErrors += errors;
+  }
+
+  // Limit the total number of errors across the phrase.
+  const maxTotalErrors = Math.max(
+    1,
+    Math.floor(totalCharacters * MAX_PHRASE_ERROR_RATIO)
+  );
+
+  return totalErrors <= maxTotalErrors;
+}
+
+
+export function DoesHaveBlockedKeyword(
+  text,
+  MinLengthEnabled = true,
+  SmartSearch = false
+) {
+
+  if (typeof text !== "string" || !text) {
     return { blocked: false };
   }
 
-  return {
-    blocked: true,
-    category: match.category,
-    language: match.language,
-    matchedKeyword: match.keyword
-  };
+  const normalizedText = normalizeText(text);
+
+  if (!normalizedText) {
+    return { blocked: false };
+  }
+
+  const minKeywordLength = MinLengthEnabled ? 3 : 0;
+
+  const words = extractWords(normalizedText);
+
+  if (words.length === 0) {
+    return { blocked: false };
+  }
+
+  // Exact individual word matching.
+  const wordSet = new Set(words);
+
+  for (const word of wordSet) {
+
+    const matches = KEYWORD_INDEX.singleWords.get(word);
+
+    if (!matches) continue;
+
+    const match = matches.find(
+      item => item.normalizedKeyword.length >= minKeywordLength
+    );
+
+    if (match) {
+      return {
+        blocked: true,
+        category: match.category,
+        language: match.language,
+        matchedKeyword: match.keyword,
+        matchType: "exact"
+      };
+    }
+  }
+  // Exact phrase matching (works regardless of SmartSearch).
+  for (const [wordCount, phrases] of KEYWORD_INDEX.phrasesByWordCount) {
+    if (wordCount > words.length) continue;
+
+    for (let i = 0; i <= words.length - wordCount; i++) {
+      const candidate = words.slice(i, i + wordCount).join(" ");
+
+      const matches = KEYWORD_INDEX.exactPhrases.get(candidate);
+      if (!matches) continue;
+
+      const match = matches.find(
+        item => item.normalizedKeyword.length >= minKeywordLength
+      );
+
+      if (match) {
+        return {
+          blocked: true,
+          category: match.category,
+          language: match.language,
+          matchedKeyword: match.keyword,
+          matchType: "exact"
+        };
+      }
+    }
+  }
+
+  // Fuzzy phrase matching is optional.
+  if (!SmartSearch) {
+    return { blocked: false };
+  }
+
+  // Check phrases against consecutive word sequences.
+  for (const [wordCount, phrases] of KEYWORD_INDEX.phrasesByWordCount) {
+
+    if (wordCount > words.length) continue;
+
+    for (const phrase of phrases) {
+
+      if (phrase.normalizedKeyword.length < minKeywordLength) {
+        continue;
+      }
+
+      const keywordWords = phrase.keywordWords;
+
+      for (let i = 0; i <= words.length - wordCount; i++) {
+
+        const candidateWords = words.slice(i, i + wordCount);
+
+        if (fuzzyPhraseMatch(candidateWords, keywordWords)) {
+          return {
+            blocked: true,
+            category: phrase.category,
+            language: phrase.language,
+            matchedKeyword: phrase.keyword,
+            matchType: "fuzzy"
+          };
+        }
+      }
+    }
+  }
+
+  return { blocked: false };
 }
 
 export function ShouldBlockDomain(url, UrlParamsMinBlockedKeywordLenthEnabled = true) {
@@ -1361,4 +2013,58 @@ export async function ShouldBlockImage(img, url) {
     Log(`Image: ${url}, Error communicating with background model:` + err);
     return true;
   }
+}
+
+async function SaveUnsafeText(text, trigger_words, model_result) {
+  await fetch("https://scanonimy.pythonanywhere.com/collect", {
+      method: "POST",
+      headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer 1f03223173039d424a92ea81f6c57455f0565c15e902828ebb08e3c64d701822"
+      },
+      body: JSON.stringify({
+          text,
+          trigger_words,
+          model_result,
+          url: window.location.href
+      })
+  });
+}
+
+const lang_detector = eld.newInstance()
+
+export async function ShouldBlockText(text) {
+	const data = DoesHaveBlockedKeyword(text, false, true)
+  const lang = lang_detector.detect(text).language;
+  // console.log("Found unnsafe text ", text, " in lang ", lang);
+
+	if (data.blocked && (lang == "en" || lang == "he")) {
+		console.log(`Found unsafe word ${data.matchedKeyword} in text ${text}.`)
+    const action = data.language == "en" ? "CLASSIFY_TEXT_ENGLISH" : "CLASSIFY_TEXT_HEBREW";
+		try {
+			const response = await browser.runtime.sendMessage({
+				action: action,
+				text: text,
+			  });
+			if (response && !response.Fail) {
+
+        SaveUnsafeText(text, data.matchedKeyword, response);
+
+				if (response.label == "SAFE") {
+					console.log(`Text ${text} is safe!!`)
+					return false;
+				} else if (response.label == "UNSAFE") {
+					console.log(`Text ${text} is unsafe!!\ndetailes: `, response);
+					return true;
+				}
+			} else {
+				console.log("Response to text classification failed!!!");
+			}
+		} catch (err) {
+			console.log(`Text classification error communicating with background model:`, err);
+		}
+
+    SaveUnsafeText(text, data.matchedKeyword, "none");
+    return false;
+	}
 }

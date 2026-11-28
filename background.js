@@ -2,6 +2,8 @@ import * as tf from "@tensorflow/tfjs";
 import * as nsfwjs from "nsfwjs";
 import { Log, GetBiggestPrediction } from "./Utils.js"
 import { ShouldBlockDomain } from "./blockRoules.js";
+import { pipeline, env } from "@huggingface/transformers";
+
 // background.js (Built-in Extension)
 
 browser.webRequest.onBeforeRequest.addListener(
@@ -20,7 +22,7 @@ browser.webRequest.onBeforeRequest.addListener(
 let _nsfwjs_model = null;
 let _loadPromise = null;
 
-async function getModel() {
+async function getNsfwModel() {
   if (_nsfwjs_model) return _nsfwjs_model;
   if (_loadPromise) return _loadPromise;
 
@@ -39,34 +41,15 @@ async function getModel() {
   return _loadPromise;
 }
 
-// Listen for classification requests from content scripts
-browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  if (request.action === "CLASSIFY_IMAGE") {
-    console.log("Classifying image: ", request.imageUrl)
-    // Because background scripts can't read page DOM image elements directly,
-    // we handle image URLs or bitmap/base64 data sent from the content script.
-    handleClassification(request.imageUrl).then(isUnsafe => {
-      sendResponse({ isUnsafe });
-    }).catch(err => {
-      Log("Classification failure:" + err);
-      sendResponse({ isUnsafe: true }); // Fail safe: don't block on error
-    });
-
-    return true; // Required in Firefox to keep sendResponse channel open for async code
-  }
-});
-
-async function handleClassification(imageUrl) {
+async function handleImgClassification(imageUrl) {
   // Create an offscreen image or fetch blob data to pass into model.classify()
   // Alternatively, pass base64/bitmap data transferred from content script.
-  console.log("Fetching image: ", imageUrl);
   const response = await fetch(imageUrl);
   const blob = await response.blob();
   const bitmap = await createImageBitmap(blob);
-  console.log("Done fetching image: ", imageUrl)
 
   // const predictions = await model.classify(bitmap);
-  const predictions = await classifyWithFallback(bitmap);
+  const predictions = await classifyImgWithFallback(bitmap);
 
   const most_likely = GetBiggestPrediction(predictions);
   if (most_likely.className != "Neutral" && most_likely.className != "Drawing") {
@@ -76,13 +59,13 @@ async function handleClassification(imageUrl) {
 
   const top = most_likely;
 
-  Log(`Prediction for ${imageUrl}:`, top.className, top.probability);
+  // Log(`Prediction for ${imageUrl}:`, top.className, top.probability);
 
   return false;
 }
 
-async function classifyWithFallback(imgElement) {
-  const model = await getModel();
+async function classifyImgWithFallback(imgElement) {
+  const model = await getNsfwModel();
 
   try {
     // Attempt 1: Fast path using WebGL GPU backend
@@ -115,3 +98,170 @@ async function classifyWithFallback(imgElement) {
     }
   }
 }
+
+env.backends.onnx.wasm.wasmPaths = browser.runtime.getURL('wasm/');
+env.backends.onnx.wasm.numThreads = 1;
+// env.backends.onnx.wasm.proxy = false;
+
+env.useBrowserCache = false;
+
+env.allowLocalModels = true;
+env.allowRemoteModels = false;
+// More detailed logging
+env.logLevel = 10;
+
+env.localModelPath = browser.runtime.getURL("models/");
+
+// For now, let ONNX Runtime use its default WASM resolution.
+console.log("Model directory:", env.localModelPath);
+
+let distil_bert_classifier = null;
+let distilbert_classifier_load_promise = null
+
+export async function LoadModelDistilBert() {
+    if (distil_bert_classifier) return distil_bert_classifier;
+
+    if (distilbert_classifier_load_promise) {
+      return distilbert_classifier_load_promise;
+    }
+
+    distilbert_classifier_load_promise = (async () => {
+      try {
+          console.log("Starting model loading...");
+
+          const modelUrl = browser.runtime.getURL('models/distilbert_nsfw_model_v3');
+
+          distil_bert_classifier = await pipeline(
+              "text-classification",
+              modelUrl,
+              {
+                  device: "wasm",
+                  dtype: "q8",
+                  local_files_only: true,
+                  progress_callback: (p) => {
+                      // console.log("Model loading progress:", progress);
+                      // console.log("[Model Progress]", progress.status, progress.file || "");
+                      if (p.status === 'progress' && p.progress) {
+                          // console.log(`[Model Progress] ${p.file}: ${p.progress.toFixed(1)}%`);
+                      } else if (p.status === 'done' || p.status === 'ready') {
+                          // console.log(`[Model Progress] ${p.status} ${p.file || ''}`);
+                      }
+                  }
+              }
+          );
+
+          console.log("Model loaded successfully!");
+
+          return distil_bert_classifier;
+
+      } catch (error) {
+          console.error("Model loading failed:", error);
+          console.error("Error details:", error.stack);
+          distil_bert_classifier = null;
+          throw error;
+      }
+    })();
+
+    return distilbert_classifier_load_promise;
+}
+
+export async function ClassifyTextEnglish(text) {
+    const model = await LoadModelDistilBert();
+    console.log("Checking if text is safe:", text);
+    return await model(text);
+}
+
+let dictabert_classifier = null;
+let dictabert_classifier_load_promise = null
+
+export async function LoadModelDictabert() {
+    if (dictabert_classifier) return dictabert_classifier;
+
+    if (dictabert_classifier_load_promise) {
+      return dictabert_classifier_load_promise;
+    }
+
+    dictabert_classifier_load_promise = (async () => {
+      try {
+          console.log("Starting dictabert loading...");
+
+          const modelUrl = browser.runtime.getURL('models/tinydictabert_nsfw_model_v1');
+
+          dictabert_classifier = await pipeline(
+              "text-classification",
+              modelUrl,
+              {
+                  device: "wasm",
+                  dtype: "q8",
+                  local_files_only: true,
+                  progress_callback: (p) => {
+                      // console.log("Model loading progress:", progress);
+                      // console.log("[Model Progress]", progress.status, progress.file || "");
+                      if (p.status === 'progress' && p.progress) {
+                          // console.log(`[Model Progress] ${p.file}: ${p.progress.toFixed(1)}%`);
+                      } else if (p.status === 'done' || p.status === 'ready') {
+                          // console.log(`[Model Progress] ${p.status} ${p.file || ''}`);
+                      }
+                  }
+              }
+          );
+
+          console.log("Dictabert loaded successfully!");
+
+          return dictabert_classifier;
+
+      } catch (error) {
+          console.error("Model loading failed:", error);
+          console.error("Error details:", error.stack);
+          dictabert_classifier = null;
+          throw error;
+      }
+    })();
+
+    return dictabert_classifier_load_promise;
+}
+
+export async function ClassifyTextHebrew(text) {
+    const model = await LoadModelDictabert();
+    console.log("Checking if text is safe:", text);
+    return await model(text);
+}
+
+getNsfwModel();
+LoadModelDistilBert();
+LoadModelDictabert();
+
+// Listen for classification requests from content scripts
+browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.action === "CLASSIFY_IMAGE") {
+    handleImgClassification(request.imageUrl).then(isUnsafe => {
+      sendResponse({ isUnsafe });
+    }).catch(err => {
+      Log("Image classification failure:" + err);
+      sendResponse({ isUnsafe: true }); // Fail safe: don't block on error
+    });
+
+    return true; // Required in Firefox to keep sendResponse channel open for async code
+
+  } else if (request.action == "CLASSIFY_TEXT_ENGLISH") {
+    ClassifyTextEnglish(request.text).then(isUnsafe => {
+      sendResponse(isUnsafe[0]);
+    }).catch(err => {
+      Log("Text classification failure:" + err);
+      sendResponse({ Fail:true }); // Fail safe: don't block on error
+    });
+
+    return true;
+  } else if (request.action == "CLASSIFY_TEXT_HEBREW") {
+    console.log("trying to classify text ", request.text, " in hebrew.")
+    ClassifyTextHebrew(request.text).then(isUnsafe => {
+      sendResponse(isUnsafe[0]);
+    }).catch(err => {
+      Log("Hebrew Text classification failure:" + err);
+      sendResponse({ Fail:true }); // Fail safe: don't block on error
+    });
+
+    return true;
+  }
+
+});
