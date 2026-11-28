@@ -1,7 +1,7 @@
 import { Log, GetBiggestPrediction, GetUrlParameters, waitForImage } from "./Utils.js"
+import { lang_detector } from "./Utils.js";
 import { distance } from "fastest-levenshtein";
 import pluralize from "pluralize";
-import { eld } from 'eld/large' // use .mjs extension for version <18
 
 const WHITELIST = [
   "gye.org.il",
@@ -2031,16 +2031,19 @@ async function SaveUnsafeText(text, trigger_words, model_result) {
   });
 }
 
-const lang_detector = eld.newInstance()
-
+// checking if text is safe or not.
+// returns:
+// "UNSAFE" - when text is detected as unsafe by the ai model.
+// "PROBABLY_SAFE" - when the text contains unsafe keyword but the ai model said its safe, or the ai model didnt work...
+// "SAFE" - when the text dosent contain any unsafe keyword.
 export async function ShouldBlockText(text) {
-	const data = DoesHaveBlockedKeyword(text, false, true)
+	const data = DoesHaveBlockedKeyword(text, false, false)
   const lang = lang_detector.detect(text).language;
   // console.log("Found unnsafe text ", text, " in lang ", lang);
 
 	if (data.blocked && (lang == "en" || lang == "he")) {
 		console.log(`Found unsafe word ${data.matchedKeyword} in text ${text}.`)
-    const action = data.language == "en" ? "CLASSIFY_TEXT_ENGLISH" : "CLASSIFY_TEXT_HEBREW";
+    const action = lang == "en" ? "CLASSIFY_TEXT_ENGLISH" : "CLASSIFY_TEXT_HEBREW";
 		try {
 			const response = await browser.runtime.sendMessage({
 				action: action,
@@ -2052,10 +2055,10 @@ export async function ShouldBlockText(text) {
 
 				if (response.label == "SAFE") {
 					console.log(`Text ${text} is safe!!`)
-					return false;
+					return "PROBABLY_SAFE";
 				} else if (response.label == "UNSAFE") {
 					console.log(`Text ${text} is unsafe!!\ndetailes: `, response);
-					return true;
+					return "UNSAFE";
 				}
 			} else {
 				console.log("Response to text classification failed!!!");
@@ -2065,6 +2068,8 @@ export async function ShouldBlockText(text) {
 		}
 
     SaveUnsafeText(text, data.matchedKeyword, "none");
-    return false;
-	}
+    return "PROBABLY_SAFE";
+	} else {
+    return "SAFE";
+  }
 }

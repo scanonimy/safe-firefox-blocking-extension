@@ -1,5 +1,6 @@
 import { ShouldBlockImage, ShouldBlockText, IsInWhiteList } from "./blockRoules.js";
 import { Log, GetImageHash } from "./Utils.js";
+import { lang_detector } from "./Utils.js";
 
 const observer = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
@@ -138,87 +139,364 @@ const MAX_NUMBER_UNSAFE_TEXT = 2;
 let num_unsafe_text = 0;
 let redirecting = false;
 
-function ScanText(text) {
-    ShouldBlockText(text).then((answer) => {
-      if (answer == true) {
-        num_unsafe_text += 1;
-        if (num_unsafe_text >= MAX_NUMBER_UNSAFE_TEXT && !redirecting) {
-          redirecting = true;
-          console.log("Blocking webpage because found unsafe text.")
-          // alert("Blocking webpage because found unsafe text.");
-          window.location.replace("https://altl.io");
-        }
-      }
-    }).catch((error) => {
-      console.error("Cannot classify text because:", error);
-    });
+function FoundBlockedText() {
+    num_unsafe_text += 1;
+    if (num_unsafe_text >= MAX_NUMBER_UNSAFE_TEXT && !redirecting) {
+      redirecting = true;
+      console.log("Blocking webpage because found unsafe text.")
+      // alert("Blocking webpage because found unsafe text.");
+      window.location.replace("https://altl.io");
+    }
 }
 
-const TEXT_TAGS = [
+const BLOCK_TAGS = [
     "h1", "h2", "h3", "h4", "h5", "h6",
-    "p", "span", "label",
-    "a", "button",
-    "li", "td", "th",
+    "p",
+    "li",
+    "td", "th",
     "blockquote", "figcaption",
-    "strong", "b", "em", "i",
-    "title", "summary",
-    "option", "legend",
+    "summary", "option", "legend",
     "dt", "dd", "caption",
     "div", "article"
 ];
 
-const TEXT_SELECTOR = TEXT_TAGS.join(",");
+const BLOCK_SELECTOR = BLOCK_TAGS.join(",");
 
-function ScanElement(element) {
-    if (!(element instanceof Element)) return;
-    if (!element.matches(TEXT_SELECTOR)) return;
+// Elements whose text should never be classified.
+const EXCLUDED_SELECTOR = [
+    "script", "style", "noscript", "template",
+    "svg", "canvas", "iframe",
+    "input", "textarea", "select",
+    "[hidden]", "[aria-hidden='true']"
+].join(",");
 
-    // Get only direct text nodes, excluding child elements
-    const text = [...element.childNodes]
-        .filter(node => node.nodeType === Node.TEXT_NODE)
-        .map(node => node.textContent)
-        .join(" ")
-        .trim();
 
-    if (!text) return;
+// Prevent duplicate or concurrent classification.
+const processingContainers = new WeakSet();
+const dirtyContainers = new WeakSet();
+const previousContainerText = new WeakMap();
 
-    ScanText(text);
+// ==========================================
+// 2. Split text into sentences
+// ==========================================
+
+function SplitIntoSentences(text) {
+    if (!text.trim()) return [];
+
+    const language = lang_detector.detect(text).language;
+
+    const segmenter = new Intl.Segmenter(language, {
+        granularity: "sentence"
+    });
+
+    return [...segmenter.segment(text)]
+        .map(item => item.segment.trim())
+        .filter(Boolean);
 }
 
-async function scanPageForText() {
-    document.querySelectorAll(TEXT_SELECTOR).forEach(ScanElement);
+
+// ==========================================
+// 3. Check whether an element is usable
+// ==========================================
+
+function IsVisibleTextElement(element) {
+    if (!(element instanceof Element)) return false;
+
+    if (element.closest(EXCLUDED_SELECTOR)) {
+        return false;
+    }
+
+    const style = window.getComputedStyle(element);
+
+    if (
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        style.visibility === "collapse"
+    ) {
+        return false;
+    }
+
+    return true;
 }
 
-// Initial scan
-scanPageForText();
 
-// Observe changes
-const observer2 = new MutationObserver(mutations => {
-    for (const mutation of mutations) {
+// ==========================================
+// 4. Extract text belonging to one block
+// ==========================================
 
-        if (mutation.type === "childList") {
-            for (const node of mutation.addedNodes) {
-                if (node instanceof Element) {
-                    ScanElement(node);
-                    node.querySelectorAll(TEXT_SELECTOR)
-                        .forEach(ScanElement);
+function GetBlockText(container) {
+
+    const walker = document.createTreeWalker(
+        container,
+        NodeFilter.SHOW_TEXT,
+        {
+            acceptNode(node) {
+                const text = node.textContent;
+
+                if (!text.trim()) {
+                    return NodeFilter.FILTER_REJECT;
                 }
 
-                // Scan text added directly to an existing element
-                if (node.nodeType === Node.TEXT_NODE) {
-                    ScanElement(mutation.target);
+                const parent = node.parentElement;
+
+                if (!parent || parent.closest(EXCLUDED_SELECTOR)) {
+                    return NodeFilter.FILTER_REJECT;
                 }
+
+                // Only collect text whose nearest block is this container.
+                // This prevents parent/child block duplication.
+                const nearestBlock = parent.closest(BLOCK_SELECTOR);
+
+                if (nearestBlock !== container) {
+                    return NodeFilter.FILTER_REJECT;
+                }
+
+                return NodeFilter.FILTER_ACCEPT;
             }
         }
+    );
 
-        if (mutation.type === "characterData") {
-            ScanElement(mutation.target.parentElement);
+    const parts = [];
+    let node;
+
+    while ((node = walker.nextNode())) {
+        parts.push(node.textContent);
+    }
+
+    return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
+
+// ==========================================
+// 5. Get all sentence records for a block
+// ==========================================
+
+function GetBlockSentences(container) {
+
+    const text = GetBlockText(container);
+
+    if (!text) return [];
+
+    const sentences = SplitIntoSentences(text);
+
+    return sentences.map((sentence, index) => ({
+        container,
+        text: sentence,
+        index,
+        total: sentences.length
+    }));
+}
+
+
+// ==========================================
+// 6. Get previous and next sentence
+// ==========================================
+
+function GetContextualText(sentences, index) {
+
+    const previous = sentences[index - 1]?.text || "";
+    const current = sentences[index].text;
+    const next = sentences[index + 1]?.text || "";
+
+    return {
+        previous,
+        current,
+        next,
+        combined: [
+            previous,
+            current,
+            next
+        ].filter(Boolean).join(" ")
+    };
+}
+
+
+// ==========================================
+// 7. Classify a block
+// ==========================================
+
+async function ClassifyBlock(container) {
+
+    if (!IsVisibleTextElement(container)) return;
+
+    const blockText = GetBlockText(container);
+
+    if (!blockText) return;
+
+    // Avoid classifying unchanged content repeatedly.
+    if (previousContainerText.get(container) === blockText) {
+        return;
+    }
+
+    previousContainerText.set(container, blockText);
+
+    const sentences = GetBlockSentences(container);
+
+    for (let i = 0; i < sentences.length; i++) {
+
+        const sentence = sentences[i].text;
+
+        try {
+
+            const isUnsafe = await ShouldBlockText(sentence);
+            if (isUnsafe == "SAFE" || isUnsafe == "PROBABLY_SAFE") {
+              continue;
+            }
+
+            console.log("Potentially unsafe sentence:", sentence);
+
+            // Add neighboring sentence context.
+            const context = GetContextualText(sentences, i);
+
+            if (context.combined === sentence) {
+                // No additional context is available.
+                FoundBlockedText();
+                return;
+            }
+
+            // Classify the combined text.
+            console.log("Rechecking with context:", context.combined);
+
+            const isContextuallyUnsafe = await ShouldBlockText(
+                context.combined
+            );
+
+            if (isContextuallyUnsafe) {
+
+                console.warn(
+                    "Contextually confirmed unsafe content:",
+                    context.combined
+                );
+
+                // Stage 5: Block the page.
+                FoundBlockedText();
+                return;
+            }
+
+            console.log(
+                "Contextual classification is SAFE:",
+                context.combined
+            );
+
+        } catch (error) {
+            console.error("Classification failed:", error);
         }
     }
+}
+
+
+// ==========================================
+// 8. Handle mutations and repeated scans
+// ==========================================
+
+async function ScanContainer(container) {
+
+    if (!(container instanceof Element)) return;
+    if (!container.matches(BLOCK_SELECTOR)) return;
+
+    if (processingContainers.has(container)) {
+        dirtyContainers.add(container);
+        return;
+    }
+
+    processingContainers.add(container);
+
+    try {
+
+        do {
+            dirtyContainers.delete(container);
+
+            await ClassifyBlock(container);
+
+        } while (dirtyContainers.has(container));
+
+    } finally {
+        processingContainers.delete(container);
+    }
+}
+
+
+// ==========================================
+// 9. Initial scan
+// ==========================================
+
+function ScanPage() {
+
+    document.querySelectorAll(BLOCK_SELECTOR).forEach(
+        container => ScanContainer(container)
+    );
+
+}
+
+
+// ==========================================
+// 10. MutationObserver
+// ==========================================
+
+function FindNearestBlock(element) {
+
+    if (!(element instanceof Element)) return null;
+
+    return element.closest(BLOCK_SELECTOR);
+}
+
+
+const observer2 = new MutationObserver(mutations => {
+
+    const containersToScan = new Set();
+
+    for (const mutation of mutations) {
+
+        if (mutation.type === "characterData") {
+
+            const container = FindNearestBlock(
+                mutation.target.parentElement
+            );
+
+            if (container) {
+                containersToScan.add(container);
+            }
+
+        } else if (mutation.type === "childList") {
+
+            // Text changed inside an existing block.
+            const parentContainer = FindNearestBlock(
+                mutation.target
+            );
+
+            if (parentContainer) {
+                containersToScan.add(parentContainer);
+            }
+
+            for (const node of mutation.addedNodes) {
+
+                if (!(node instanceof Element)) continue;
+
+                // The added element may itself be a content block.
+                if (node.matches(BLOCK_SELECTOR)) {
+                    containersToScan.add(node);
+                }
+
+                // Find content blocks inside the added element.
+                node.querySelectorAll(BLOCK_SELECTOR).forEach(
+                    container => containersToScan.add(container)
+                );
+            }
+        }
+    }
+
+    containersToScan.forEach(
+        container => ScanContainer(container)
+    );
+
 });
 
+
+// Start observing before the initial scan.
 observer2.observe(document.documentElement, {
     childList: true,
     subtree: true,
     characterData: true
 });
+
+ScanPage();

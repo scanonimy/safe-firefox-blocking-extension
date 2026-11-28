@@ -1,4 +1,5 @@
 import { md5 } from 'js-md5';
+import { eld } from 'eld/large' // use .mjs extension for version <18
 
 export function Log(text, ...args) {
   console.log(`FilteryLog:${text}`, ...args)
@@ -52,3 +53,6 @@ export function GetUrlParameters(url) {
 
   return params;
 }
+
+export const lang_detector = eld.newInstance()
+
