@@ -136,12 +136,19 @@ async function scanPageForImgs() {
 scanPageForImgs();
 
 const MAX_NUMBER_UNSAFE_TEXT = 2;
+const AVG_MIN_PRECENT_UNSAFE_TEXT = 0.8;
 let num_unsafe_text = 0;
+let unsafe_text_sum_score = 0;
 let redirecting = false;
 
-function FoundBlockedText() {
+function FoundBlockedText(model_answer) {
     num_unsafe_text += 1;
-    if (num_unsafe_text >= MAX_NUMBER_UNSAFE_TEXT && !redirecting) {
+    unsafe_text_sum_score += model_answer.score;
+    if (
+      num_unsafe_text >= MAX_NUMBER_UNSAFE_TEXT &&
+      unsafe_text_sum_score / num_unsafe_text > AVG_MIN_PRECENT_UNSAFE_TEXT &&
+      !redirecting
+    ) {
       redirecting = true;
       console.log("Blocking webpage because found unsafe text.")
       // alert("Blocking webpage because found unsafe text.");
@@ -339,7 +346,7 @@ async function ClassifyBlock(container) {
         try {
 
             const isUnsafe = await ShouldBlockText(sentence);
-            if (isUnsafe == "SAFE" || isUnsafe == "PROBABLY_SAFE") {
+            if (isUnsafe.result == "SAFE" || isUnsafe.result == "PROBABLY_SAFE") {
               continue;
             }
 
@@ -350,7 +357,7 @@ async function ClassifyBlock(container) {
 
             if (context.combined === sentence) {
                 // No additional context is available.
-                FoundBlockedText();
+                FoundBlockedText(isUnsafe.model_answer);
                 return;
             }
 
@@ -361,7 +368,7 @@ async function ClassifyBlock(container) {
                 context.combined
             );
 
-            if (isContextuallyUnsafe) {
+            if (isContextuallyUnsafe.result == "UNSAFE") {
 
                 console.warn(
                     "Contextually confirmed unsafe content:",
@@ -369,7 +376,7 @@ async function ClassifyBlock(container) {
                 );
 
                 // Stage 5: Block the page.
-                FoundBlockedText();
+                FoundBlockedText(isContextuallyUnsafe.model_answer);
                 return;
             }
 

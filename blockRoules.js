@@ -1945,6 +1945,9 @@ export function ShouldBlockDomain(url, UrlParamsMinBlockedKeywordLenthEnabled = 
       return true;
     }
 
+    // Dont block based on url parameters because i didnt find a good solution
+    // for this
+    /*
     const urlParams = GetUrlParameters(parsedUrl)
 
     const NeedToBlockKeyword = (text) => {
@@ -1966,6 +1969,7 @@ export function ShouldBlockDomain(url, UrlParamsMinBlockedKeywordLenthEnabled = 
         return true;
       }
     }
+    */
   }
 
   return false;
@@ -2033,6 +2037,10 @@ async function SaveUnsafeText(text, trigger_words, model_result) {
 
 // checking if text is safe or not.
 // returns:
+// {
+//    result: "UNSAFE" | "PROBABLY_SAFE" | "SAFE",
+//    model_answer: any | null,
+// }
 // "UNSAFE" - when text is detected as unsafe by the ai model.
 // "PROBABLY_SAFE" - when the text contains unsafe keyword but the ai model said its safe, or the ai model didnt work...
 // "SAFE" - when the text dosent contain any unsafe keyword.
@@ -2055,10 +2063,16 @@ export async function ShouldBlockText(text) {
 
 				if (response.label == "SAFE") {
 					console.log(`Text ${text} is safe!!`)
-					return "PROBABLY_SAFE";
+					return {
+            result: "PROBABLY_SAFE",
+            model_answer: response,
+          };
 				} else if (response.label == "UNSAFE") {
 					console.log(`Text ${text} is unsafe!!\ndetailes: `, response);
-					return "UNSAFE";
+					return {
+            result: "UNSAFE",
+            model_answer: response,
+          };
 				}
 			} else {
 				console.log("Response to text classification failed!!!");
@@ -2068,8 +2082,14 @@ export async function ShouldBlockText(text) {
 		}
 
     SaveUnsafeText(text, data.matchedKeyword, "none");
-    return "PROBABLY_SAFE";
+    return {
+      result:"PROBABLY_SAFE",
+      model_answer: null,
+    };
 	} else {
-    return "SAFE";
+    return {
+      result: "SAFE",
+      model_answer: null,
+    };
   }
 }
